@@ -27,6 +27,17 @@ describe("the published app", () => {
     }
   });
 
+  test("has a launcher icon of its own, themed ones included", async () => {
+    const res = "android/app/src/main/res";
+    const manifest = await read("android/app/src/main/AndroidManifest.xml");
+    expect(manifest).toContain('android:icon="@mipmap/ic_launcher"');
+    const icon = await read(`${res}/mipmap-anydpi-v26/ic_launcher.xml`);
+    for (const layer of ["background", "foreground", "monochrome"]) expect(icon).toContain(`<${layer} `);
+    for (const [, name] of icon.matchAll(/@drawable\/(\w+)/g)) {
+      expect(await read(`${res}/drawable/${name}.xml`)).toContain('android:viewportWidth="108"');
+    }
+  });
+
   test("is only released from the release branch", async () => {
     const workflow = await read(".github/workflows/android.yml");
     expect(workflow).toContain("github.ref == 'refs/heads/release'");
