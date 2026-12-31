@@ -5,7 +5,7 @@ import {
 import { type ReadingPair, withPairs } from "../../lyrics-furigana/src/engine/pairs.ts";
 import {
   lineReadings,
-  normalizeDigitsForTokenizer,
+  normalizeForTokenizer,
 } from "../../lyrics-furigana/src/engine/readings.ts";
 import type { KanjiRun } from "../../lyrics-furigana/src/engine/types.ts";
 import type { Tokenizer } from "./tokenizer.ts";
@@ -26,7 +26,7 @@ export function runsFor(
 ): KanjiRun[] {
   const local = lineReadings(
     text,
-    tokenizer.tokenize(normalizeDigitsForTokenizer(text)),
+    tokenizer.tokenize(normalizeForTokenizer(text)),
     romaji
   );
   const found = pairs ? withPairs(text, local, pairs) : local;

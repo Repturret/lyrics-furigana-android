@@ -6,10 +6,11 @@ import { spotOf } from "../../lyrics-furigana/src/engine/exceptions.ts";
 import { KANJI_RE } from "../../lyrics-furigana/src/engine/kana.ts";
 import type { ReadingPair } from "../../lyrics-furigana/src/engine/pairs.ts";
 import { romanizeLines } from "../../lyrics-furigana/src/engine/romaji.ts";
+import { readLine } from "../../lyrics-furigana/src/engine/ruby.ts";
 import { asked } from "./asked.ts";
 import { bridge, type State, type Track } from "./bridge.ts";
 import { type Choice, loadChoice, saveChoice } from "./choice.ts";
-import { nearest, songOf } from "./editing.ts";
+import { bareWord, nearest, songOf } from "./editing.ts";
 import { openEditor, openList } from "./exceptions-screen.ts";
 import { type Candidate, findLyrics, linesOf } from "./find.ts";
 import { forgetSong, kanjiLines } from "./forget.ts";
@@ -37,6 +38,7 @@ import {
   describe,
   firstRowCentre,
   isJapanese,
+  kanjiAt,
   make,
   renderLines,
   setReadings,
@@ -470,26 +472,37 @@ function openSettings(): void {
 
 const playingSong = () => (track ? songOf(track, getExceptions()) : undefined);
 
-/** A held press on a line corrects the reading nearest to it. */
+/** A held press on a line corrects the reading nearest to it, or gives one to a kanji without. */
 function pressWord(target: Element, x: number, y: number): boolean {
   const line = target.closest<HTMLElement>(".line");
   if (!line || !track || locked || !furiganaOn()) return false;
   const words = [...line.querySelectorAll<HTMLElement>("ruby")];
+  const at = elements.indexOf(line);
+  const open = (surface: string, reading: string, start: number, context = "") =>
+    openEditor({
+      song: playingSong(),
+      word: { surface, reading, context, spot: spotOf(lines[at].text, at, start) },
+    });
+
+  // The finger on a kanji that has no reading means that one, however near another's is.
+  const under = kanjiAt(line, x, y);
+  const read = words.map(({ dataset }) => ({
+    surface: dataset.surface,
+    start: Number(dataset.start),
+  }));
+  const bare = under === undefined ? undefined : bareWord(readLine(line).text, read, under);
+  if (bare) {
+    open(bare.surface, "", bare.start, bare.context);
+    return true;
+  }
+
   const boxes = words.map((word) => [
     word.querySelector("rt").getBoundingClientRect(),
     word.getBoundingClientRect(),
   ]);
   const word = words[nearest(boxes, x, y)];
   if (!word) return false;
-  const at = elements.indexOf(line);
-  openEditor({
-    song: playingSong(),
-    word: {
-      surface: word.dataset.surface,
-      reading: word.dataset.reading,
-      spot: spotOf(lines[at].text, at, Number(word.dataset.start)),
-    },
-  });
+  open(word.dataset.surface, word.dataset.reading, Number(word.dataset.start));
   return true;
 }
 

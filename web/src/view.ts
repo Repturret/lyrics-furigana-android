@@ -1,4 +1,4 @@
-import { KANA_RE } from "../../lyrics-furigana/src/engine/kana.ts";
+import { isKanjiish, KANA_RE } from "../../lyrics-furigana/src/engine/kana.ts";
 import type { KanjiRun } from "../../lyrics-furigana/src/engine/types.ts";
 import { readLine, renderReadings } from "../../lyrics-furigana/src/engine/ruby.ts";
 import { type Candidate, linesOf } from "./find.ts";
@@ -67,6 +67,32 @@ export function firstRowCentre(line: HTMLElement): number {
   range.setEnd(text, 1);
   const row = range.getBoundingClientRect();
   return (row.top + row.bottom) / 2 - line.getBoundingClientRect().top;
+}
+
+/** Where in the line's text the kanji under a point is. Readings and the translation are not it. */
+export function kanjiAt(line: HTMLElement, x: number, y: number): number | undefined {
+  const range = document.createRange();
+  for (const part of readLine(line).parts) {
+    const walker = document.createTreeWalker(part.element, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) =>
+        node.parentElement.closest("rt, .SL_Translation")
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
+    });
+    let at = part.start;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent;
+      for (let i = 0; i < text.length; i++) {
+        if (!isKanjiish(text[i])) continue;
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const box = range.getBoundingClientRect();
+        if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return at + i;
+      }
+      at += text.length;
+    }
+  }
+  return undefined;
 }
 
 export const setReadings = (element: HTMLElement, runs: KanjiRun[]): void =>

@@ -28,7 +28,7 @@ const HINT =
 /** A word pressed in the lyrics, a saved entry picked in the list, or neither for a new one. */
 export type Editing = {
   song?: Song;
-  word?: { surface: string; reading: string; spot: Spot };
+  word?: { surface: string; reading: string; spot: Spot; context?: string };
   entry?: ReadingException;
 };
 
@@ -69,7 +69,10 @@ export function openEditor({ song: playing, word, entry }: Editing, changed = ()
 
   const target = textField("대상 한자", entry?.match.slice(entry.start, entry.end));
   const reading = textField("읽기 (히라가나)", word?.reading ?? entry?.reading);
-  const context = textField("문맥 (선택)", entry && !wholeWord(entry) ? entry.match : "");
+  const context = textField(
+    "문맥 (선택)",
+    entry && !wholeWord(entry) ? entry.match : word?.context
+  );
   const forSong = checkField(
     song ? `이 곡 한정 (${song.title})` : "이 곡 한정 (재생 중인 곡 없음)",
     !!(entry?.songId || found?.part || found?.song),

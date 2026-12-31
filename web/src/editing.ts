@@ -7,6 +7,7 @@ import {
   withEntry,
   withoutEntry,
 } from "../../lyrics-furigana/src/engine/exceptions.ts";
+import { isKanjiish } from "../../lyrics-furigana/src/engine/kana.ts";
 
 /** What saving a reading for a pressed word does, apart from the screen it is done on. */
 
@@ -59,6 +60,35 @@ export function savedWord(
   if (!entry.spot && found.part) next = withoutEntry(next, found.part.id);
   if (!entry.songId && found.song) next = withoutEntry(next, found.song.id);
   return withEntry(next, entry);
+}
+
+/**
+ * The word at `at` for a kanji that has no reading: the unread kanji standing together there.
+ * `read` is what does have one. A reading saved for a word on its own gives way to a kanji next to
+ * it, so `context` holds the word together with such neighbours.
+ */
+export function bareWord(
+  text: string,
+  read: { surface: string; start: number }[],
+  at: number
+): { surface: string; start: number; context: string } | undefined {
+  const kanji = (i: number) => i >= 0 && i < text.length && isKanjiish(text[i]);
+  const bare = (i: number) =>
+    kanji(i) && !read.some((word) => i >= word.start && i < word.start + word.surface.length);
+  if (!bare(at)) return undefined;
+  let start = at;
+  let end = at + 1;
+  while (bare(start - 1)) start--;
+  while (bare(end)) end++;
+  let from = start;
+  let to = end;
+  while (kanji(from - 1)) from--;
+  while (kanji(to)) to++;
+  return {
+    surface: text.slice(start, end),
+    start,
+    context: to - from > end - start ? text.slice(from, to) : "",
+  };
 }
 
 export type Box = { left: number; top: number; right: number; bottom: number };
